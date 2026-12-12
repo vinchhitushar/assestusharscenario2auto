@@ -153,12 +153,15 @@ Each criterion is checked with `expect` assertions, not just logged.
   other users' records on the shared demo.
 - **Fields updated.** "Update employee details" is read as editing Personal Details fields: first, middle and last
   name, Other Id and Driver's License Number.
-- **Employee Id collisions.** The demo is shared and used by many people at once. Between the form being loaded and
-  saved, someone else may claim the generated Employee Id, and OrangeHRM then reports *"Employee Id already exists"*.
-  This was seen during development. The test handles it as follows:
-  - It reopens the form to get a freshly generated ID, up to 3 attempts.
-  - Only if every attempt collides does it enter a unique, programmatically generated numeric ID, and it logs a warning.
-  - The source of the ID (`system` or `fallback`) is logged and attached to the report.
+- **Employee Id collisions.** The demo is shared and used by many people at once, and OrangeHRM can reject the
+  generated Employee Id with *"Employee Id already exists"*. Both of these cases were seen during development:
+  - **Race:** another user claims the ID between the form loading and being saved. The test reopens the form, gets a
+    freshly generated ID and retries, up to 3 attempts.
+  - **Stuck generator:** the system keeps offering an ID that someone entered manually. When a reload offers an ID
+    that was already rejected, the test stops retrying. It enters a unique, programmatically generated numeric ID and
+    logs a warning. Before saving, it waits for the stale validation error to clear.
+
+  The source of the ID (`system` or `fallback`) is logged and attached to the report.
 - **Test order.** One end-to-end test covers the whole lifecycle, because each step depends on the record created
   earlier. Tests run with a single worker.
 - **Demo availability.** The public demo is occasionally slow or reset. The timeouts in `playwright.config.js` are
