@@ -22,22 +22,34 @@ class EmployeeListPage extends BasePage {
     this.confirmDeleteButton = page.getByRole('button', { name: 'Yes, Delete' });
   }
 
+  isEmployeeListResponse(response, mustInclude = '') {
+    const url = response.url();
+    return url.includes(`${EMPLOYEES_API}?`)
+      && url.includes(mustInclude)
+      && response.request().method() === 'GET';
+  }
+
+  /**
+   * Waits for the unfiltered list the page loads on open, so a later
+   * search cannot mistake that initial response for its own results.
+   */
   async open() {
-    await this.navigate(EmployeeListPage.PATH);
+    await Promise.all([
+      this.page.waitForResponse((res) => this.isEmployeeListResponse(res)),
+      this.navigate(EmployeeListPage.PATH),
+    ]);
     await this.expectHeader('PIM');
   }
 
   /**
-   * Searches by Employee Id and waits for the list API response so the
-   * table reflects the new filter rather than the previous results.
+   * Searches by Employee Id and waits for the list API response carrying
+   * that ID, so the table reflects the new filter, not earlier results.
    */
   async searchByEmployeeId(employeeId) {
     await this.fillField(this.employeeIdFilter, employeeId, 'Employee Id filter');
     this.log.info(`Searching employee list by Employee Id ${employeeId}`);
     const [response] = await Promise.all([
-      this.page.waitForResponse(
-        (res) => res.url().includes(`${EMPLOYEES_API}?`) && res.request().method() === 'GET',
-      ),
+      this.page.waitForResponse((res) => this.isEmployeeListResponse(res, employeeId)),
       this.searchButton.click(),
     ]);
     expect(response.ok(), 'Employee search API should respond successfully').toBeTruthy();
@@ -67,12 +79,9 @@ class EmployeeListPage extends BasePage {
     };
   }
 
-  async getRecordCountText() {
-    return (await this.recordCountLabel.innerText()).trim();
-  }
-
-  async getRowCount() {
-    return this.tableRows.count();
+  async expectNoRecordsFound() {
+    await expect(this.recordCountLabel, 'Record count should report no records').toHaveText('No Records Found');
+    await expect(this.tableRows, 'Result table should contain no rows').toHaveCount(0);
   }
 
   async deleteEmployee(employeeId) {
