@@ -26,4 +26,12 @@ function buildEmployeeUpdate() {
   };
 }
 
-module.exports = { buildNewEmployee, buildEmployeeUpdate };
+/**
+ * Unique 10-character Employee Id (OrangeHRM's maximum length), used only
+ * when the system-generated ID collides on the shared demo instance.
+ */
+function buildFallbackEmployeeId() {
+  return `${Date.now()}`.slice(-8) + `${Math.floor(Math.random() * 90) + 10}`;
+}
+
+module.exports = { buildNewEmployee, buildEmployeeUpdate, buildFallbackEmployeeId };
