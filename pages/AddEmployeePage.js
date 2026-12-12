@@ -58,25 +58,38 @@ class AddEmployeePage extends BasePage {
 
   /**
    * Creates the employee using the system-generated Employee Id. The public
-   * demo is shared, so another user can claim the same ID concurrently; on
-   * such a collision the form is reopened to obtain a fresh generated ID.
-   * If every attempt collides, a unique fallback ID is generated instead.
+   * demo is shared, so the generated ID can already be taken: either claimed
+   * concurrently (a reload yields a fresh ID) or stuck on an ID that another
+   * user entered manually (a reload yields the same ID). The form is reopened
+   * while it keeps producing new IDs; otherwise a unique fallback ID is used.
    * Returns the persisted Employee Id, the internal empNumber and the ID source.
    */
   async createEmployee(employee) {
+    const rejectedIds = new Set();
     for (let attempt = 1; attempt <= MAX_SYSTEM_ID_ATTEMPTS; attempt += 1) {
       if (attempt > 1) await this.open();
       const employeeId = await this.getGeneratedEmployeeId();
+      if (rejectedIds.has(employeeId)) {
+        this.log.warn(`System keeps generating the taken Employee Id ${employeeId}`);
+        break;
+      }
       await this.fillNames(employee);
       if (await this.trySave()) {
         return this.captureCreatedEmployee(employeeId, 'system');
       }
+      rejectedIds.add(employeeId);
       this.log.warn(`Attempt ${attempt}/${MAX_SYSTEM_ID_ATTEMPTS}: generated Employee Id ${employeeId} already exists`);
     }
 
+    return this.createWithFallbackId(employee);
+  }
+
+  async createWithFallbackId(employee) {
     const fallbackId = buildFallbackEmployeeId();
-    this.log.warn(`System Employee Id kept colliding; using generated fallback ${fallbackId}`);
+    this.log.warn(`Using generated fallback Employee Id ${fallbackId}`);
+    await this.fillNames(employee);
     await this.fillField(this.employeeIdInput, fallbackId, 'Employee Id');
+    await expect(this.employeeIdError, 'Stale "already exists" error should clear for the new ID').toBeHidden();
     expect(await this.trySave(), `Fallback Employee Id ${fallbackId} should be accepted`).toBe(true);
     return this.captureCreatedEmployee(fallbackId, 'fallback');
   }
