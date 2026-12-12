@@ -1,6 +1,6 @@
 // @ts-check
 const { defineConfig, devices } = require('@playwright/test');
-require('dotenv').config();
+const { env } = require('./config/env');
 
 module.exports = defineConfig({
   testDir: './tests',
@@ -16,7 +16,7 @@ module.exports = defineConfig({
   ],
   outputDir: 'test-results',
   use: {
-    baseURL: process.env.BASE_URL || 'https://opensource-demo.orangehrmlive.com',
+    baseURL: env.baseUrl,
     headless: process.env.HEADLESS !== 'false',
     viewport: { width: 1440, height: 900 },
     actionTimeout: 20_000,
